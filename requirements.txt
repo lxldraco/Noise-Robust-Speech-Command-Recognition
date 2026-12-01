@@ -1,0 +1,12 @@
+# Colab normally provides the major frameworks. Install missing packages as needed.
+# Match torch and torchaudio builds to your runtime when enabling the ASR reference.
+numpy
+pandas
+scipy
+matplotlib
+scikit-learn
+tensorflow
+tensorflow-datasets
+importlib_resources
+torch
+torchaudio

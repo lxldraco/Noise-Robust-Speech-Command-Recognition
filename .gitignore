@@ -1,0 +1,13 @@
+.ipynb_checkpoints/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.weights.h5
+*.keras
+*.pth
+tfds_data/
+speech_results/
+results/experiment_*/
+results/smoke_*/
+.DS_Store

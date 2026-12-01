@@ -1,0 +1,8 @@
+{
+  "status": "completed",
+  "torch": "2.14.1+cpu",
+  "torchaudio": "2.11.0+cpu",
+  "checkpoint": "WAV2VEC2_ASR_BASE_960H",
+  "n": 288,
+  "device": "CPU"
+}
