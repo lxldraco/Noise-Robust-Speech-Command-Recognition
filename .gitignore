@@ -4,6 +4,8 @@ __pycache__/
 .venv/
 .env
 *.weights.h5
+!mini-app/models/CNN-clean.weights.h5
+!mini-app/models/CNN-noise.weights.h5
 *.keras
 *.pth
 tfds_data/
@@ -11,3 +13,4 @@ speech_results/
 results/experiment_*/
 results/smoke_*/
 .DS_Store
+.streamlit/secrets.toml

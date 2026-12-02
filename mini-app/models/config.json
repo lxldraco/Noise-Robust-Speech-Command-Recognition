@@ -1,0 +1,31 @@
+{
+  "version": "0.1",
+  "run_id": "experiment_20261201_150704_784093",
+  "smoke": false,
+  "seed": 42,
+  "dataset": "speech_commands:0.0.3",
+  "device": "CPU/GPU default strategy",
+  "replicas": 1,
+  "batch": 32,
+  "train_cap": 1800,
+  "epochs": 12,
+  "lr": 0.001,
+  "augmentation_probability": 0.5,
+  "snrs": [
+    null,
+    20,
+    10,
+    0
+  ],
+  "sample_rate": 16000,
+  "mel_bins": 64,
+  "frame_length": 400,
+  "frame_step": 160,
+  "fft_length": 512,
+  "reference_per_class": 24,
+  "run_wav2vec2": true,
+  "tensorflow": "2.21.0",
+  "tfds": "4.9.10",
+  "python": "3.13.18",
+  "numpy": "2.4.6"
+}

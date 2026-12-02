@@ -6,6 +6,10 @@ A compact **keyword spotting (KWS)** experiment investigating whether additive n
 
 Inspired by **Automatic Speech Processing** coursework at the University of Tübingen, this is an individual portfolio project, not a production-ready speech recognition system.
 
+## Interactive demo
+
+The [Streamlit mini app](mini-app/) compares both trained CNNs on the same browser recording or WAV upload. Add controlled noise and inspect how the two predictions change.
+
 ## Highlights
 
 | Metric | Result |
@@ -116,12 +120,18 @@ The notebook includes audio/SNR unit checks, deterministic-noise checks, finite-
 │   ├── figures/
 │   └── tables/
 ├── mini-app/
-│   └── README.md
+│   ├── app.py
+│   ├── inference.py
+│   ├── models/
+│   ├── tests/
+│   └── requirements.txt
+├── .streamlit/
+│   └── config.toml
 ├── requirements.txt
 └── .gitignore
 ```
 
-The notebook contains the implementation and recorded textual outputs, along with a detailed results discussion. Exported figures and aggregate CSV/JSON artifacts are retained separately. The original source dataset, per-example predictions and model checkpoints are not included.
+The notebook contains the experiment and recorded textual outputs. The results directory contains exported figures and aggregate CSV/JSON artifacts. The mini app includes the two original CNN checkpoints and the feature metadata needed for inference.
 
 ## Limitations and Next Steps
 
@@ -129,7 +139,6 @@ The notebook contains the implementation and recorded textual outputs, along wit
 - Validation class imbalance and early stopping limit causal interpretation of the comparison.
 - Weak open-set rejection; accuracy alone is insufficient for voice control.
 - The efficiency measurements are host-specific, not browser end-to-end latency.
-- **Mini App:** a Streamlit microphone-based interface is planned. The `mini-app/` directory is reserved; it does not yet contain a tested or released application.
 - Future experiments: matched training duration, validation macro-F1, multiple seeds and realistic environmental noise.
 
 ## Technical Stack
