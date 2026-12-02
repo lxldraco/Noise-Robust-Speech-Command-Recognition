@@ -8,6 +8,8 @@ Inspired by **Automatic Speech Processing** coursework at the University of Tüb
 
 ## Interactive demo
 
+[**Open the live demo**](https://noise-robust-speech-commands.streamlit.app/)
+
 The [Streamlit mini app](mini-app/) compares both trained CNNs on the same browser recording or WAV upload. Add controlled noise and inspect how the two predictions change.
 
 ## Highlights
