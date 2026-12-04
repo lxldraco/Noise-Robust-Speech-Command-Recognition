@@ -1,0 +1,132 @@
+<div class="speech-app">
+  <header class="topbar">
+    <span class="brand"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19v3m7-12v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg> ASP Project</span>
+    <div class="segmented views" role="tablist" aria-label="App views">
+      <button id="live-tab" type="button" role="tab" aria-selected="true" aria-controls="live">Live recognition</button>
+      <button id="experiment-tab" type="button" role="tab" aria-selected="false" aria-controls="experiment" tabindex="-1">Experiment results</button>
+    </div>
+    <span class="version">UI v0.2</span>
+  </header>
+
+  <div id="live" class="workspace" role="tabpanel" aria-labelledby="live-tab">
+    <main class="main">
+      <header class="heading">
+        <h1>Speech Command Recognition</h1>
+        <p>Say one short English command. Compare two models on the same audio.</p>
+      </header>
+
+      <section class="card recorder" aria-labelledby="record-heading">
+        <header class="card-head">
+          <h2 id="record-heading">Record a command</h2>
+          <div class="segmented sources" role="group" aria-label="Audio source">
+            <button type="button" data-source="mic" aria-pressed="true">Microphone</button>
+            <button type="button" data-source="wav" aria-pressed="false">WAV file</button>
+          </div>
+        </header>
+        <div id="preview" class="plot preview"></div>
+        <p id="clip-meta" class="meta">Example signal · 1.24 s</p>
+        <div class="audio-controls">
+          <button id="record" type="button" class="button primary">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19v3m7-12v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg>
+            <span>Record</span>
+          </button>
+          <label id="file-label" class="button primary file-action" hidden>
+            Choose WAV
+            <input id="wav" type="file" accept=".wav,audio/wav,audio/x-wav">
+          </label>
+          <button id="play" type="button" class="button secondary">Play clip</button>
+          <button id="example" type="button" class="button text-button" hidden>Reset example</button>
+          <span class="privacy">Audio stays in your browser.</span>
+        </div>
+        <p id="audio-status" class="status" role="status" hidden></p>
+      </section>
+
+      <section aria-labelledby="results-heading">
+        <div class="section-head">
+          <h2 id="results-heading">Recognition results</h2>
+          <span class="example-label">Illustrative example</span>
+        </div>
+        <div id="model-results" class="model-grid"></div>
+        <p class="note">These example scores are fixed. UI v0.2 does not run inference on your audio.</p>
+      </section>
+
+      <section class="card comparison" aria-labelledby="wave-heading">
+        <h2 id="wave-heading">Audio sent to the models</h2>
+        <div id="wave-legend" class="legend"></div>
+        <div id="input-plot" class="plot detailed"></div>
+        <p id="input-meta" class="note"></p>
+        <p id="input-note" class="meta"></p>
+      </section>
+    </main>
+
+    <aside class="sidebar" aria-label="Demo settings and supported commands">
+      <section class="card settings">
+        <h2>Demo settings</h2>
+        <div class="field">
+          <h3>Added white noise</h3>
+          <div class="segmented noise" role="group" aria-label="Added white noise">
+            <button type="button" data-noise="none" aria-pressed="false">None</button>
+            <button type="button" data-noise="20" aria-pressed="false">20 dB</button>
+            <button type="button" data-noise="10" aria-pressed="true">10 dB</button>
+            <button type="button" data-noise="0" aria-pressed="false">0 dB</button>
+          </div>
+          <p class="meta">Adjusts the simulated waveform preview.</p>
+        </div>
+        <div class="field">
+          <div class="field-label"><label for="threshold">Command confidence threshold</label><output id="threshold-value" for="threshold">0.60</output></div>
+          <input id="threshold" type="range" min="0" max="1" step="0.05" value="0.60">
+          <div class="range-labels"><span>0.00</span><span>1.00</span></div>
+          <p class="meta">Applies the demo rule to the two example scores.</p>
+        </div>
+      </section>
+      <section class="card commands">
+        <h2>Supported commands</h2>
+        <p>Say one short English command.</p>
+        <ul><li>down</li><li>go</li><li>left</li><li>no</li><li>off</li><li>on</li><li>right</li><li>stop</li><li>up</li><li>yes</li></ul>
+      </section>
+      <section class="card">
+        <h2>How the comparison works</h2>
+        <p>In the original demo, both CNNs receive the same clip and the same added noise. One was trained on clean clips, the other with noise augmentation.</p>
+      </section>
+    </aside>
+  </div>
+
+  <div id="experiment" class="workspace" role="tabpanel" aria-labelledby="experiment-tab" hidden>
+    <section class="main">
+      <header class="heading">
+        <h1>Experiment results</h1>
+        <p>Held-out Speech Commands benchmark across four test noise conditions.</p>
+      </header>
+      <div class="metrics">
+        <div class="card metric"><strong>79.51%</strong><span>Noise CNN · clean accuracy</span></div>
+        <div class="card metric"><strong>59.73%</strong><span>Noise CNN · 0 dB accuracy</span></div>
+        <div class="card metric"><strong>24,412</strong><span>Parameters per CNN</span></div>
+      </div>
+      <div id="charts"></div>
+      <details class="card benchmark-data">
+        <summary>Full benchmark data</summary>
+        <div class="table-wrap">
+          <table>
+            <caption>Accuracy and macro-F1 by noise level and model</caption>
+            <thead><tr><th scope="col">Condition</th><th scope="col">Model</th><th scope="col">Accuracy</th><th scope="col">Macro-F1</th></tr></thead>
+            <tbody id="benchmark-rows"></tbody>
+          </table>
+        </div>
+      </details>
+      <section class="card"><h2>Interpretation</h2><p>The noise-trained checkpoint scored higher in every held-out noise condition in this run.</p></section>
+    </section>
+    <aside class="sidebar" aria-label="Benchmark context">
+      <section class="card">
+        <h2>Benchmark setup</h2>
+        <dl><dt>Dataset</dt><dd>Speech Commands 0.0.3</dd><dt>Clips per condition</dt><dd>4,890 held-out recordings</dd></dl>
+      </section>
+      <section class="card">
+        <h2>Reading the benchmark</h2>
+        <p>These scores come from an offline test. The clean-trained checkpoint stopped earlier, and both models have difficulty rejecting unknown words.</p>
+        <p class="meta">Source: TFDS Speech Commands</p>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="footer"><span>ASP Project 05 · Automatic Speech Processing</span><span>University of Tübingen</span></footer>
+</div>
