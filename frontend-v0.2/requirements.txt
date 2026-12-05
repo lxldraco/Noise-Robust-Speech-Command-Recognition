@@ -1,1 +1,6 @@
+# Python 3.12. The checkpoints run on CPU using the Keras NumPy backend.
 streamlit==1.56.0
+keras==3.15.1
+jax[cpu]==0.4.38
+numpy==2.3.5
+scipy==1.17.0

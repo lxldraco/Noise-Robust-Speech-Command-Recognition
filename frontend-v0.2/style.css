@@ -81,14 +81,12 @@ button:disabled { cursor: default; opacity: .5; }
 .primary svg { width: 18px; height: 18px; }
 .primary[data-recording="true"] { background: #ad2935; }
 .secondary { background: var(--control); color: var(--link); }
-.text-button { color: var(--link); background: transparent; }
 .file-action { position: relative; }
 .file-action input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .privacy { color: var(--muted); font-size: 12px; margin-left: auto; }
 .meta { color: var(--muted); font-size: 12px; }
 .note { color: var(--muted); font-size: 13px; }
 .status { color: #892520; font-size: 13px; }
-.example-label { flex-shrink: 0; padding: 5px 10px; border-radius: 20px; background: var(--plot); color: var(--link); font-size: 12px; font-weight: 650; }
 .model-grid, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .model-grid + .note { margin-top: 12px; }
 .model { min-height: 265px; }
@@ -162,3 +160,6 @@ dd + dt { padding-top: 12px; border-top: 1px solid var(--line); }
   .privacy { margin-left: 0; }
   .footer { padding: 12px 16px; }
 }
+
+#result-status:not([hidden]) { margin-bottom: 12px; }
+#result-status[data-error="true"] { color: #892520; }

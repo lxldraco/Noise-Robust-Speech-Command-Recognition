@@ -1,6 +1,6 @@
 const models = [
-  { title: "Noise-trained CNN", type: "noise-model", scores: [["go", 88.4], ["no", 6.2], ["up", 2.3]] },
-  { title: "Clean-trained CNN", type: "clean-model", scores: [["go", 53.8], ["off", 24.1], ["no", 12.6]] },
+  { id: "CNN-noise", title: "Noise-trained CNN", type: "noise-model" },
+  { id: "CNN-clean", title: "Clean-trained CNN", type: "clean-model" },
 ];
 
 const conditions = [
@@ -11,28 +11,28 @@ const conditions = [
 ];
 
 const plotColors = ["#0088ff", "#64748b"];
-const sr = 16000;
-const duration = 1.24;
-const example = Float32Array.from({ length: Math.round(sr * duration) }, (_, i) => {
-  const x = i / (sr * duration);
-  const env = 0.6 * Math.exp(-((x - 0.36) ** 2) / .004) + 0.8 * Math.exp(-((x - 0.58) ** 2) / .006);
-  return env * (Math.sin(i * .043) + .4 * Math.sin(i * .103)) / 1.5;
-});
 
-function modelCards(threshold) {
-  return models.map(({ title, type, scores }) => {
-    const [label, probability] = scores[0];
-    const accepted = probability >= threshold * 100;
+const instances = new WeakMap();
+
+function escapeText(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+
+function modelCards(predictions) {
+  return models.map(({ id, title, type }) => {
+    const { label, decision, reason, elapsed_ms, scores } = predictions[id];
     return `
       <article class="card model ${type}">
         <header><span class="dot"></span>${title}</header>
-        <strong class="decision ${accepted ? "" : "rejected"}">${accepted ? label.toUpperCase() : "No command"}</strong>
-        <p class="meta">Raw top class: ${label}</p>
-        <p class="meta">${accepted ? "Command candidate" : "Below demo threshold"}</p>
+        <strong class="decision ${decision === "No command" ? "rejected" : ""}">${escapeText(decision)}</strong>
+        <p class="meta">Raw top class: ${escapeText(label)}</p>
+        <p class="meta">${escapeText(reason)} · ${Number(elapsed_ms).toFixed(1)} ms CPU</p>
         <h3>Top 3 model scores</h3>
         ${scores.map(([name, value]) => `<div class="score">
-          <div class="score-label"><span>${name}</span><strong>${value.toFixed(1)}%</strong></div>
-          <span class="score-track" aria-hidden="true"><span class="score-fill" style="width:${value}%"></span></span>
+          <div class="score-label"><span>${escapeText(name)}</span><strong>${(Number(value) * 100).toFixed(1)}%</strong></div>
+          <span class="score-track" aria-hidden="true"><span class="score-fill" style="width:${Number(value) * 100}%"></span></span>
         </div>`).join("")}
       </article>`;
   }).join("");
@@ -62,21 +62,6 @@ function chart(metric, title) {
       <g fill="#545c6d" font-size="12">${grid}${groups}</g>
     </svg>
   </section>`;
-}
-
-function addNoise(samples, db) {
-  if (db === null) return null;
-  let seed = 42;
-  function uniform() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return (seed + 1) / 4294967297;
-  }
-  const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
-  const amplitude = rms / 10 ** (db / 20);
-  return samples.map(value => {
-    const normal = Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
-    return value + amplitude * normal;
-  });
 }
 
 function envelope(samples, left, top, width, height, color) {
@@ -115,22 +100,33 @@ function waveform(samples, seconds, detailed = false, mixed = null) {
   </svg>`;
 }
 
-function encodeExampleWav() {
-  const buffer = new ArrayBuffer(44 + example.length * 2);
+function encodeWav(samples, sampleRate) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
   const ascii = (offset, value) => Array.from(value).forEach((letter, i) => view.setUint8(offset + i, letter.charCodeAt(0)));
   ascii(0, "RIFF"); view.setUint32(4, buffer.byteLength - 8, true);
   ascii(8, "WAVE"); ascii(12, "fmt "); view.setUint32(16, 16, true);
   view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
   view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  ascii(36, "data"); view.setUint32(40, example.length * 2, true);
-  example.forEach((value, i) => view.setInt16(44 + i * 2, Math.round(32767 * value), true));
+  ascii(36, "data"); view.setUint32(40, samples.length * 2, true);
+  samples.forEach((value, i) => {
+    const clipped = Math.max(-1, Math.min(1, value));
+    view.setInt16(44 + i * 2, Math.round(clipped * (clipped < 0 ? 32768 : 32767)), true);
+  });
   return new Blob([buffer], { type: "audio/wav" });
 }
 
-export default function render({ parentElement }) {
-  const app = parentElement.querySelector(".speech-app");
+function encodeBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",", 2)[1]);
+    reader.onerror = () => reject(new Error("Could not read the audio for recognition."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function connect(app) {
   const find = id => app.querySelector("#" + id);
   const handlers = new AbortController();
   const on = (node, event, fn) => node.addEventListener(event, fn, { signal: handlers.signal });
@@ -144,14 +140,17 @@ export default function render({ parentElement }) {
   const fileInput = find("wav");
   const threshold = find("threshold");
   const player = new Audio();
-  const demo = { data: example, seconds: duration, rate: sr, title: "Example signal", blob: encodeExampleWav() };
-  let clip = demo;
+  let clip;
+  let sendTrigger;
+  let latestRequest;
+  let inFlight;
+  let uploadedClipId;
   let playbackUrl;
   let micStream;
   let recorder;
   let stopTimer;
   let acquiring = false;
-  let db = 10;
+  let db = null;
   let busy = false;
 
   function status(message = "") {
@@ -159,20 +158,61 @@ export default function render({ parentElement }) {
     find("audio-status").hidden = !message;
   }
 
-  function paintAudio() {
-    const source = clip.data.subarray(0, Math.min(clip.rate, clip.data.length));
-    const seconds = source.length / clip.rate;
-    const mixed = addNoise(source, db);
-    find("preview").innerHTML = waveform(clip.data, clip.seconds);
-    find("clip-meta").textContent = clip.title + " · " + clip.seconds.toFixed(2) + " s";
-    find("wave-heading").textContent = clip === demo ? "Audio sent to the models" : "Local audio preview";
+  function recognitionStatus(message = "", error = false) {
+    const messageBox = find("result-status");
+    messageBox.textContent = message;
+    messageBox.dataset.error = String(error);
+    messageBox.hidden = !message;
+  }
+
+  function showResult(response) {
+    if (response.error) {
+      find("model-results").hidden = true;
+      find("result-note").hidden = true;
+      find("comparison").hidden = true;
+      recognitionStatus(response.error, true);
+      return;
+    }
+    const { waveform: wave, noise, models: predictions } = response;
+    const mixed = wave.mixed;
+    find("model-results").innerHTML = modelCards(predictions);
+    find("model-results").hidden = false;
+    find("result-note").hidden = false;
+    find("comparison").hidden = false;
     find("wave-legend").innerHTML = mixed
-      ? '<span class="series-gray">Original</span><span class="series-blue">Simulated noise mix</span>'
-      : '<span class="series-blue">Original</span>';
-    find("input-plot").innerHTML = waveform(source, seconds, true, mixed);
-    find("input-meta").textContent = seconds.toFixed(2) + " s preview window · Mono · " + (db === null ? "No added noise" : db + " dB added white noise");
-    find("input-note").textContent = "Waveform preview only. Audio stays in your browser.";
-    find("example").hidden = clip === demo;
+      ? '<span class="series-gray">Original</span><span class="series-blue">Model input</span>'
+      : '<span class="series-blue">Original / Model input</span>';
+    find("input-plot").innerHTML = waveform(wave.original, 1, true, mixed);
+    const noiseText = noise === null ? "No added noise" : noise + " dB added white noise";
+    find("input-meta").textContent = `1.00 s window at ${wave.start.toFixed(2)} s · ${wave.model_sample_rate / 1000} kHz mono · ${noiseText}`;
+    find("input-note").textContent = `Source: ${wave.duration.toFixed(2)} s at ${wave.sample_rate.toLocaleString("en")} Hz.`;
+    recognitionStatus();
+  }
+
+  async function sendNextRequest() {
+    if (inFlight || !latestRequest || handlers.signal.aborted) return;
+    const request = latestRequest;
+    latestRequest = undefined;
+    inFlight = request;
+    try {
+      const payload = {
+        id: request.id, clip_id: request.clip.id,
+        noise: request.noise, threshold: request.threshold,
+      };
+      if (request.clip.id !== uploadedClipId) payload.audio = await encodeBase64(request.clip.input);
+      if (!handlers.signal.aborted) sendTrigger("analyze", payload);
+    } catch (error) {
+      inFlight = undefined;
+      if (clip?.id === request.clip.id && !latestRequest) recognitionStatus(error.message, true);
+      void sendNextRequest();
+    }
+  }
+
+  function requestRecognition() {
+    if (!clip) return;
+    latestRequest = { id: crypto.randomUUID(), clip, noise: db, threshold: Number(threshold.value) };
+    recognitionStatus("Analyzing audio…");
+    void sendNextRequest();
   }
 
   function setClip(next) {
@@ -181,23 +221,29 @@ export default function render({ parentElement }) {
     clip = next;
     playbackUrl = URL.createObjectURL(clip.blob);
     player.src = playbackUrl;
-    paintAudio();
+    find("preview").innerHTML = waveform(clip.samples, clip.seconds);
+    find("clip-meta").textContent = clip.title + " · " + clip.seconds.toFixed(2) + " s";
+    find("model-results").hidden = true;
+    find("result-note").hidden = true;
+    find("comparison").hidden = true;
+    requestRecognition();
   }
 
-  async function decodeClip(blob, title) {
+  async function decodeClip(blob, title, isWav = false) {
     const AudioDecoder = window.AudioContext || window.webkitAudioContext;
     if (!AudioDecoder) throw new Error("Audio decoding is unavailable in this browser.");
     const context = new AudioDecoder();
     try {
       const audio = await context.decodeAudioData(await blob.arrayBuffer());
       if (audio.duration > 30) throw new Error("Choose a clip that is 30 seconds or shorter.");
-      const data = audio.getChannelData(0).slice();
+      const samples = audio.getChannelData(0).slice();
       for (let channel = 1; channel < audio.numberOfChannels; channel++) {
-        const samples = audio.getChannelData(channel);
-        for (let i = 0; i < data.length; i++) data[i] += samples[i];
+        const channelSamples = audio.getChannelData(channel);
+        for (let i = 0; i < samples.length; i++) samples[i] += channelSamples[i];
       }
-      if (audio.numberOfChannels > 1) data.forEach((value, i) => data[i] = value / audio.numberOfChannels);
-      if (!handlers.signal.aborted) setClip({ data, seconds: audio.duration, rate: audio.sampleRate, title, blob });
+      if (audio.numberOfChannels > 1) samples.forEach((value, i) => { samples[i] = value / audio.numberOfChannels; });
+      const input = isWav ? blob : encodeWav(samples, audio.sampleRate);
+      if (!handlers.signal.aborted) setClip({ id: crypto.randomUUID(), samples, seconds: audio.duration, title, blob, input });
     } finally {
       await context.close();
     }
@@ -208,7 +254,7 @@ export default function render({ parentElement }) {
     recordButton.dataset.recording = String(recording);
     recordLabel.textContent = recording ? "Stop recording" : "Record";
     recordButton.disabled = acquiring || busy;
-    playButton.disabled = acquiring || recording || busy;
+    playButton.disabled = !clip || acquiring || recording || busy;
     fileInput.disabled = busy;
     for (const button of sources) button.disabled = acquiring || recording || busy;
   }
@@ -234,12 +280,13 @@ export default function render({ parentElement }) {
     updateRecordControls();
     try {
       micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (handlers.signal.aborted) {
+      if (handlers.signal.aborted || find("live").hidden) {
         cleanMic();
         return;
       }
       const chunks = [];
       recorder = new MediaRecorder(micStream);
+      const activeRecorder = recorder;
       on(recorder, "dataavailable", event => { if (event.data.size) chunks.push(event.data); });
       on(recorder, "error", () => {
         cleanMic();
@@ -252,7 +299,7 @@ export default function render({ parentElement }) {
         updateRecordControls();
         try {
           if (!chunks.length) throw new Error("The microphone returned an empty recording.");
-          await decodeClip(new Blob(chunks, { type: recorder.mimeType }), "Your recording");
+          await decodeClip(new Blob(chunks, { type: activeRecorder.mimeType }), "Your recording");
           if (!handlers.signal.aborted) status();
         } catch (error) {
           status(error.name === "EncodingError" ? "This browser could not decode the recording." : error.message);
@@ -306,13 +353,12 @@ export default function render({ parentElement }) {
   noiseButtons.forEach(button => on(button, "click", () => {
     noiseButtons.forEach(item => item.setAttribute("aria-pressed", String(item === button)));
     db = button.dataset.noise === "none" ? null : Number(button.dataset.noise);
-    paintAudio();
+    requestRecognition();
   }));
-  const paintScores = () => {
+  on(threshold, "input", () => {
     find("threshold-value").textContent = Number(threshold.value).toFixed(2);
-    find("model-results").innerHTML = modelCards(Number(threshold.value));
-  };
-  on(threshold, "input", paintScores);
+  });
+  on(threshold, "change", requestRecognition);
   on(recordButton, "click", record);
   on(fileInput, "change", async () => {
     const file = fileInput.files?.[0];
@@ -326,7 +372,7 @@ export default function render({ parentElement }) {
     updateRecordControls();
     player.pause();
     try {
-      await decodeClip(file, "Uploaded WAV");
+      await decodeClip(file, "Uploaded WAV", true);
       status();
     } catch (error) {
       status(error.name === "EncodingError" ? "Could not read this WAV file." : error.message);
@@ -335,7 +381,6 @@ export default function render({ parentElement }) {
       updateRecordControls();
     }
   });
-  on(find("example"), "click", () => { setClip(demo); status(); });
   on(playButton, "click", async () => {
     if (!player.paused) { player.pause(); return; }
     try { await player.play(); }
@@ -349,14 +394,37 @@ export default function render({ parentElement }) {
   find("benchmark-rows").innerHTML = conditions.map(({ label, values }) => values.map(([accuracy, f1], i) =>
     `<tr><th scope="row">${label}</th><td>${models[i].title}</td><td>${accuracy.toFixed(2)}%</td><td>${f1.toFixed(2)}%</td></tr>`
   ).join("")).join("");
-  setClip(demo);
-  paintScores();
+  find("preview").innerHTML = waveform([0], 0);
+  updateRecordControls();
 
-  return () => {
+  on(window, "pagehide", event => {
+    if (event.persisted) {
+      player.pause();
+      if (recorder?.state === "recording") recorder.stop();
+      cleanMic();
+      return;
+    }
     handlers.abort();
     player.pause();
     if (recorder?.state === "recording") recorder.stop();
     cleanMic();
     if (playbackUrl) URL.revokeObjectURL(playbackUrl);
+  });
+
+  return ({ data, setTriggerValue }) => {
+    sendTrigger = setTriggerValue;
+    const response = data?.response;
+    if (!inFlight || !response || response.id !== inFlight.id) return;
+    const completed = inFlight;
+    inFlight = undefined;
+    if (!response.error) uploadedClipId = completed.clip.id;
+    if (!latestRequest && clip?.id === completed.clip.id) showResult(response);
+    void sendNextRequest();
   };
+}
+
+export default function render(args) {
+  const app = args.parentElement.querySelector(".speech-app");
+  if (!instances.has(app)) instances.set(app, connect(app));
+  instances.get(app)(args);
 }

@@ -1,13 +1,15 @@
-"""Serve the standalone Speech Commands UI preview."""
+"""Serve the Speech Commands interface and its Streamlit event bridge."""
 
 from pathlib import Path
 
 import streamlit as st
 
+from speech_backend import SpeechBackend, SpeechSession
+
 ASSETS = Path(__file__).resolve().parent
 
 st.set_page_config(
-    page_title="Speech Command Recognition | UI v0.2",
+    page_title="Speech Command Recognition | v0.2",
     page_icon="🎙️",
     layout="wide",
 )
@@ -33,4 +35,27 @@ speech_ui = st.components.v2.component(
     css=(ASSETS / "style.css").read_text(encoding="utf-8"),
     js=(ASSETS / "app.js").read_text(encoding="utf-8"),
 )
-speech_ui(key="speech-commands-ui-v02")
+COMPONENT_KEY = "speech-commands-live-v02"
+SESSION_KEY = "speech-inference-session"
+
+
+@st.cache_resource
+def load_backend() -> SpeechBackend:
+    return SpeechBackend()
+
+
+if SESSION_KEY not in st.session_state:
+    st.session_state[SESSION_KEY] = SpeechSession()
+
+
+def on_analyze() -> None:
+    session = st.session_state[SESSION_KEY]
+    request = st.session_state[COMPONENT_KEY].analyze
+    session.handle(request, load_backend)
+
+
+speech_ui(
+    key=COMPONENT_KEY,
+    data={"response": st.session_state[SESSION_KEY].response},
+    on_analyze_change=on_analyze,
+)

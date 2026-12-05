@@ -5,7 +5,7 @@
       <button id="live-tab" type="button" role="tab" aria-selected="true" aria-controls="live">Live recognition</button>
       <button id="experiment-tab" type="button" role="tab" aria-selected="false" aria-controls="experiment" tabindex="-1">Experiment results</button>
     </div>
-    <span class="version">UI v0.2</span>
+    <span class="version">v0.2</span>
   </header>
 
   <div id="live" class="workspace" role="tabpanel" aria-labelledby="live-tab">
@@ -24,7 +24,7 @@
           </div>
         </header>
         <div id="preview" class="plot preview"></div>
-        <p id="clip-meta" class="meta">Example signal · 1.24 s</p>
+        <p id="clip-meta" class="meta">Record or upload a short clip.</p>
         <div class="audio-controls">
           <button id="record" type="button" class="button primary">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 19v3m7-12v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg>
@@ -34,9 +34,8 @@
             Choose WAV
             <input id="wav" type="file" accept=".wav,audio/wav,audio/x-wav">
           </label>
-          <button id="play" type="button" class="button secondary">Play clip</button>
-          <button id="example" type="button" class="button text-button" hidden>Reset example</button>
-          <span class="privacy">Audio stays in your browser.</span>
+          <button id="play" type="button" class="button secondary" disabled>Play clip</button>
+          <span class="privacy">Audio is processed in memory by the app.</span>
         </div>
         <p id="audio-status" class="status" role="status" hidden></p>
       </section>
@@ -44,13 +43,13 @@
       <section aria-labelledby="results-heading">
         <div class="section-head">
           <h2 id="results-heading">Recognition results</h2>
-          <span class="example-label">Illustrative example</span>
         </div>
-        <div id="model-results" class="model-grid"></div>
-        <p class="note">These example scores are fixed. UI v0.2 does not run inference on your audio.</p>
+        <p id="result-status" class="card" role="status">Record or upload a clip to compare both models.</p>
+        <div id="model-results" class="model-grid" hidden></div>
+        <p id="result-note" class="note" hidden>Model scores are uncalibrated. Unknown words can be misclassified.</p>
       </section>
 
-      <section class="card comparison" aria-labelledby="wave-heading">
+      <section id="comparison" class="card comparison" aria-labelledby="wave-heading" hidden>
         <h2 id="wave-heading">Audio sent to the models</h2>
         <div id="wave-legend" class="legend"></div>
         <div id="input-plot" class="plot detailed"></div>
@@ -65,18 +64,18 @@
         <div class="field">
           <h3>Added white noise</h3>
           <div class="segmented noise" role="group" aria-label="Added white noise">
-            <button type="button" data-noise="none" aria-pressed="false">None</button>
+            <button type="button" data-noise="none" aria-pressed="true">None</button>
             <button type="button" data-noise="20" aria-pressed="false">20 dB</button>
-            <button type="button" data-noise="10" aria-pressed="true">10 dB</button>
+            <button type="button" data-noise="10" aria-pressed="false">10 dB</button>
             <button type="button" data-noise="0" aria-pressed="false">0 dB</button>
           </div>
-          <p class="meta">Adjusts the simulated waveform preview.</p>
+          <p class="meta">Adds synthetic Gaussian noise to the model input.</p>
         </div>
         <div class="field">
           <div class="field-label"><label for="threshold">Command confidence threshold</label><output id="threshold-value" for="threshold">0.60</output></div>
           <input id="threshold" type="range" min="0" max="1" step="0.05" value="0.60">
           <div class="range-labels"><span>0.00</span><span>1.00</span></div>
-          <p class="meta">Applies the demo rule to the two example scores.</p>
+          <p class="meta">Applies a decision threshold to both models.</p>
         </div>
       </section>
       <section class="card commands">
@@ -86,7 +85,7 @@
       </section>
       <section class="card">
         <h2>How the comparison works</h2>
-        <p>In the original demo, both CNNs receive the same clip and the same added noise. One was trained on clean clips, the other with noise augmentation.</p>
+        <p>Both CNNs receive the same clip and the same added noise. One was trained on clean clips, the other with noise augmentation.</p>
       </section>
     </aside>
   </div>
